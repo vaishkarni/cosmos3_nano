@@ -15,8 +15,13 @@ source "$HOME/.cosmos3-dli.env" 2>/dev/null || true
 IMG="${NIM_IMAGE:-nvcr.io/nim/nvidia/cosmos3-reasoner:1.7.0}"
 NAME=cosmos3-reasoner
 NIM_MODEL_SIZE="${NIM_MODEL_SIZE:-nano}"
-NIM_GPU_MEMORY_UTILIZATION="${NIM_GPU_MEMORY_UTILIZATION:-0.30}"
-NIM_MAX_MODEL_LEN="${NIM_MAX_MODEL_LEN:-200000}"
+# Defaults scale with the GPU: give the NIM ~43 GB (0.30 of an H200, capped at 0.90 of the card).
+# Cards under 46 GB (A100 40 GB) cannot hold the 200000-token KV cache (27.5 GiB), so halve the
+# context there. Measured 2026-11-30: A100 40 GB is ready with 0.90 / 100000 (36 GB used).
+GPU_MIB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 || true)
+GPU_MIB=${GPU_MIB:-143771}
+NIM_GPU_MEMORY_UTILIZATION="${NIM_GPU_MEMORY_UTILIZATION:-$(awk -v t="$GPU_MIB" 'BEGIN{u=43000/t; if(u<0.30)u=0.30; if(u>0.90)u=0.90; printf "%.2f", u}')}"
+NIM_MAX_MODEL_LEN="${NIM_MAX_MODEL_LEN:-$([ "$GPU_MIB" -lt 46000 ] && echo 100000 || echo 200000)}"
 LOCAL_NIM_CACHE="${LOCAL_NIM_CACHE:-$HOME/.cache/nim}"
 BASE_URL="${NIM_BASE_URL:-http://localhost:8000}"
 NIM_WAIT="${NIM_WAIT:-1}"
