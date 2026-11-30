@@ -34,7 +34,8 @@ log "System packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-  curl ffmpeg git git-lfs libx11-dev tree wget unzip tmux python3-venv python3-pip
+  curl ffmpeg git git-lfs libx11-dev tree wget unzip tmux python3-venv python3-pip \
+  build-essential linux-libc-dev   # some images (GCP A100) ship no compiler; evdev (via lerobot) builds from source
 
 # ------------------------------------------------- root: paths the DLI notebooks expect
 log "Paths"
