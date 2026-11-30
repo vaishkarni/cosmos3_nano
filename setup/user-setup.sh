@@ -134,8 +134,10 @@ except Exception as e:
     print(f"WARNING: no access to nvidia/Cosmos-Guardrail1 ({type(e).__name__}). Accept its licence at "
           "https://huggingface.co/nvidia/Cosmos-Guardrail1 with this account, or notebooks 03/04 will fail.")
 PY
+  log "Pre-caching the models for 03/04 (~75 GB; a few minutes on a fast link)"
+  bash "$REPO_DIR/setup/precache-models.sh" || echo "WARNING: model pre-cache incomplete - 03/04 will download on first use (can be slow); retry with ~/precache-models.sh"
 else
-  echo "HF_TOKEN not provided - run notebook 01 (or \`hf auth login\`) before 03."
+  echo "HF_TOKEN not provided - run notebook 01 (or \`hf auth login\`), then ~/precache-models.sh, before 03."
 fi
 
 # ------------------------------------------------------------------- NIM

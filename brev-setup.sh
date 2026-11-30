@@ -63,6 +63,7 @@ if [[ -n "${NGC_API_KEY:-}" ]]; then
 fi
 ln -sfn "$REPO_DIR/setup/nim.sh" "$TARGET_HOME/nim.sh"
 ln -sfn "$REPO_DIR/setup/start-jupyter.sh" "$TARGET_HOME/start-jupyter.sh"
+ln -sfn "$REPO_DIR/setup/precache-models.sh" "$TARGET_HOME/precache-models.sh"
 grep -q 'cosmos3-dli.env' "$TARGET_HOME/.bashrc" || echo 'source ~/.cosmos3-dli.env 2>/dev/null' >> "$TARGET_HOME/.bashrc"
 
 # ---------------------------------------------- user: venvs, kernels, HF login, NIM
