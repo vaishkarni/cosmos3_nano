@@ -10,6 +10,9 @@ COSMOS_ROOT=/opt/cosmos
 # still has the assets + specs the notebooks read. Override with COSMOS_REF=<sha> if needed.
 COSMOS_REF="${COSMOS_REF:-6e2c69afafd6444c1ca14a021aba93fcc6b7996a}"
 COSMOS3_REPO=/opt/cosmos3-framework
+# NVIDIA/cosmos-framework release the notebooks were verified against (2026-10-09). main moves daily
+# (it later started demanding one exact uv version). Override with COSMOS3_REF=<sha|branch>.
+COSMOS3_REF="${COSMOS3_REF:-f44bc4775e748a7c61abc1c4a919c9449d1e5985}"
 JUPYTER_VENV=/opt/dli-jupyter
 DLI_OUTPUTS="$REPO_DIR/outputs"  # notebook N writes everything it generates to outputs/notebookN
 UV_GROUP="${UV_GROUP:-auto}"     # cu130-train | cu128-train | auto (from the driver's CUDA version)
@@ -48,11 +51,19 @@ for d in reasoner/assets generator/audiovisual generator/transfer generator/acti
 done
 
 # ---------------------------------------------------- NVIDIA/cosmos-framework
-log "NVIDIA/cosmos-framework -> $COSMOS3_REPO, uv sync --all-extras --group=$UV_GROUP (slow: torch + CUDA wheels)"
-if [[ -d "$COSMOS3_REPO/.git" ]]; then git -C "$COSMOS3_REPO" pull --ff-only
-else git clone https://github.com/NVIDIA/cosmos-framework "$COSMOS3_REPO"; fi
+log "NVIDIA/cosmos-framework @ ${COSMOS3_REF:0:9} -> $COSMOS3_REPO, uv sync --all-extras --group=$UV_GROUP (slow: torch + CUDA wheels)"
+[[ -d "$COSMOS3_REPO/.git" ]] || git clone https://github.com/NVIDIA/cosmos-framework "$COSMOS3_REPO"
+git -C "$COSMOS3_REPO" fetch -q origin "$COSMOS3_REF"
+git -C "$COSMOS3_REPO" checkout -q --detach FETCH_HEAD
 (
   cd "$COSMOS3_REPO"
+  # If this revision demands one exact uv version (required-version = "==X"), switch uv to it.
+  UV_NEED=$(grep -oE '^required-version *= *"==[0-9.]+"' pyproject.toml uv.toml 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -1 || true)
+  if [[ -n "$UV_NEED" && "$(uv --version | awk '{print $2}')" != "$UV_NEED" ]]; then
+    log "cosmos-framework requires uv $UV_NEED -> installing it"
+    curl -LsSf "https://astral.sh/uv/$UV_NEED/install.sh" | sh
+    hash -r; uv --version
+  fi
   uv sync --all-extras --group="$UV_GROUP"
   uv pip install --python .venv/bin/python ipykernel imageio-ffmpeg matplotlib   # imported by 04, not framework deps
   LD_LIBRARY_PATH= .venv/bin/python -c "import torch, cosmos_framework; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
