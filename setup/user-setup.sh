@@ -6,6 +6,9 @@ set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 COSMOS_ROOT=/opt/cosmos
+# NVIDIA/cosmos dropped its cookbooks/ tree on 2026-10-21 (e398d15). Pin the last commit that
+# still has the assets + specs the notebooks read. Override with COSMOS_REF=<sha> if needed.
+COSMOS_REF="${COSMOS_REF:-6e2c69afafd6444c1ca14a021aba93fcc6b7996a}"
 COSMOS3_REPO=/opt/cosmos3-framework
 JUPYTER_VENV=/opt/dli-jupyter
 DLI_OUTPUTS="$REPO_DIR/outputs"  # notebook N writes everything it generates to outputs/notebookN
@@ -31,11 +34,17 @@ command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 uv --version
 
 # ------------------------------------------------------ NVIDIA/cosmos cookbook
-log "NVIDIA/cosmos -> $COSMOS_ROOT (assets + specs for 02/03/04)"
-if [[ -d "$COSMOS_ROOT/.git" ]]; then git -C "$COSMOS_ROOT" pull --ff-only
-else git clone --depth 1 https://github.com/NVIDIA/cosmos "$COSMOS_ROOT"; fi
+log "NVIDIA/cosmos @ ${COSMOS_REF:0:9} -> $COSMOS_ROOT (assets + specs for 02/03/04)"
+if [[ ! -d "$COSMOS_ROOT/.git" ]]; then
+  git init -q "$COSMOS_ROOT"
+  git -C "$COSMOS_ROOT" remote add origin https://github.com/NVIDIA/cosmos
+fi
+if [[ "$(git -C "$COSMOS_ROOT" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$COSMOS_REF" ]]; then
+  git -C "$COSMOS_ROOT" fetch -q --depth 1 origin "$COSMOS_REF"
+  git -C "$COSMOS_ROOT" checkout -q --detach FETCH_HEAD
+fi
 for d in reasoner/assets generator/audiovisual generator/transfer generator/action; do
-  [[ -d "$COSMOS_ROOT/cookbooks/cosmos3/$d" ]] || die "missing $COSMOS_ROOT/cookbooks/cosmos3/$d (upstream layout changed?)"
+  [[ -d "$COSMOS_ROOT/cookbooks/cosmos3/$d" ]] || die "missing $COSMOS_ROOT/cookbooks/cosmos3/$d at NVIDIA/cosmos $COSMOS_REF"
 done
 
 # ---------------------------------------------------- NVIDIA/cosmos-framework
