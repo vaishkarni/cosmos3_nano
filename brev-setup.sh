@@ -34,8 +34,13 @@ log "System packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-  curl ffmpeg git git-lfs libx11-dev tree wget unzip tmux python3-venv python3-pip \
-  build-essential linux-libc-dev   # some images (GCP A100) ship no compiler; evdev (via lerobot) builds from source
+  curl ffmpeg git git-lfs libx11-dev tree wget unzip tmux python3-venv python3-pip
+# Some images (GCP A100) ship no C compiler, and evdev (via lerobot) builds from source. Only install
+# one when it is missing, and never fail the setup over it: package names differ between images.
+if ! command -v gcc >/dev/null || [[ ! -e /usr/include/linux/input.h ]]; then
+  apt-get install -y -qq --no-install-recommends build-essential \
+    || echo "WARN: could not install build-essential; source builds (evdev) may fail"
+fi
 
 # ------------------------------------------------- root: paths the DLI notebooks expect
 log "Paths"
