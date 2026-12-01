@@ -30,6 +30,10 @@ echo "=== brev-setup.sh $(date -Is) user=$TARGET_USER repo=$REPO_DIR ==="
 log() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 
 # ------------------------------------------------------------ root: packages
+# Read-only machine report (never stops the setup); see setup/healthcheck.sh
+HC="$REPO_DIR/setup/healthcheck.sh"
+[[ -f "$HC" ]] && { timeout 120 bash "$HC" preflight || true; }
+
 log "System packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -71,5 +75,11 @@ log "User-level setup as $TARGET_USER"
 sudo -u "$TARGET_USER" -H \
   env NGC_API_KEY="${NGC_API_KEY:-}" HF_TOKEN="${HF_TOKEN:-}" UV_GROUP="${UV_GROUP:-auto}" REPO_DIR="$REPO_DIR" \
   bash "$REPO_DIR/setup/user-setup.sh"
+
+# Read-only self-check of what attendees will use; prints READY / NOT READY (also: ~/healthcheck.sh)
+if [[ -f "$HC" ]]; then
+  ln -sfn "$HC" "$TARGET_HOME/healthcheck.sh"
+  timeout 600 sudo -u "$TARGET_USER" -H bash "$HC" selfcheck || true
+fi
 
 log "SETUP COMPLETE $(date -Is)"
